@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100 selection:bg-cyan-500 selection:text-slate-950">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BioDex Prime — Global Holographic Wildlife Logbook</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        holo: {
+                            cyan: '#00f3ff',
+                            emerald: '#10b981',
+                            amber: '#f59e0b',
+                            crimson: '#ff0055',
+                            violet: '#8b5cf6',
+                            dark: '#030712'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Roboto', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Gen AI SDK -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/genai": "https://esm.run/@google/genai"
+        }
+      }
+    </script>
+    
+    <!-- Google Fonts & FontAwesome -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        /* Futuristic HUD Aesthetics */
+        .holo-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 243, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+        
+        .holo-card-glow {
+            border-color: rgba(0, 243, 255, 0.4);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.25), inset 0 0 15px rgba(0, 243, 255, 0.1);
+        }
+
+        /* Animated Scanlines & Grid background */
+        .grid-bg {
+            background-image: 
+                linear-gradient(to right, rgba(0, 243, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 243, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        .scanline-overlay {
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0, 243, 255, 0.03) 50%,
+                rgba(0, 243, 255, 0.03)
+            );
+            background-size: 100% 4px;
+        }
+
+        /* Laser Scan Line Animation */
+        @keyframes laser-sweep {
+            0% { top: 2%; opacity: 0.9; }
+            50% { opacity: 1; }
+            100% { top: 98%; opacity: 0.9; }
+        }
+        .animate-laser {
+            animation: laser-sweep 2s cubic-bezier(0.4, 0, 0.6, 1) infinite alternate;
+        }
+
+        /* Pulse aura */
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.4; filter: drop-shadow(0 0 8px #00f3ff); }
+            50% { opacity: 0.9; filter: drop-shadow(0 0 16px #00f3ff); }
+        }
+        .animate-pulse-glow {
+            animation: pulse-glow 2.5s ease-in-out infinite;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(3, 7, 18, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 243, 255, 0.3);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 243, 255, 0.6);
+        }
+
+        /* Silhouette filter for undiscovered entries */
+        .holo-silhouette {
+            filter: brightness(0.15) contrast(1.5) hue-rotate(180deg) blur(1px);
+        }
+
+        /* Modal active state */
+        .modal-active {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+            transform: scale(1) !important;
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-950 text-slate-100 font-sans grid-bg scanline-overlay flex flex-col antialiased select-none overflow-x-hidden">
+
+    <!-- MAIN APP WRAPPER (Mobile-First Viewport) -->
+    <div id="app" class="flex-1 max-w-md w-full mx-auto flex flex-col bg-slate-950/90 border-x border-cyan-900/40 min-h-screen relative shadow-2xl pb-20">
+
+        <!-- HEADER TOP HUD -->
+        <header class="sticky top-0 z-30 holo-card border-b border-cyan-500/30 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-cyan-950/80 border border-cyan-400/50 flex items-center justify-center text-holo-cyan shadow-[0_0_12px_rgba(0,243,255,0.4)] animate-pulse-glow">
+                    <i class="fa-solid fa-microchip text-base"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-mono font-extrabold text-sm tracking-widest text-cyan-300">BIODEX<span class="text-holo-cyan font-normal">.PRIME</span></h1>
+                        <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-cyan-950 text-holo-cyan border border-cyan-500/40">v3.0 AI</span>
+                    </div>
+                    <!-- REGION SELECTOR DROPDOWN -->
+                    <div class="flex items-center gap-1 text-[10px] font-mono text-cyan-400 mt-0.5">
+                        <i class="fa-solid fa-earth-americas text-holo-cyan text-[9px]"></i>
+                        <select id="region-selector" class="bg-slate-900 text-cyan-300 font-mono text-[10px] border border-cyan-500/30 rounded px-1 py-0.5 focus:outline-none focus:border-holo-cyan">
+                            <option value="0">Global (All Regions)</option>
+                            <option value="6863">North America</option>
+                            <option value="6986">Europe</option>
+                            <option value="97395" selected>South Asia (India)</option>
+                            <option value="97394">Sub-Saharan Africa</option>
+                            <option value="97389">East Asia</option>
+                            <option value="97392">Neotropics (S. America)</option>
+                            <option value="6744">Australia & Oceania</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats, Settings & Sound Toggle -->
+            <div class="flex items-center gap-2">
+                <button id="btn-open-settings" class="w-8 h-8 rounded-lg bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 text-cyan-400 flex items-center justify-center transition-colors relative" title="Gemini AI Settings">
+                    <i class="fa-solid fa-gear text-xs"></i>
+                    <span id="gemini-key-dot" class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 border border-slate-950"></span>
+                </button>
+                <button id="btn-toggle-sound" class="w-8 h-8 rounded-lg bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 text-cyan-400 flex items-center justify-center transition-colors">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-xs"></i>
+                </button>
+                <div id="btn-open-logbook-quick" onclick="openMyDexLogbook()" class="flex items-center gap-1.5 bg-cyan-950/80 border border-cyan-500/40 px-2.5 py-1 rounded-lg cursor-pointer hover:bg-cyan-900/40 transition">
+                    <i class="fa-solid fa-dna text-holo-cyan text-xs"></i>
+                    <span id="hud-dex-count" class="font-mono text-xs font-bold text-cyan-200">0 LOGGED</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN SCROLLABLE CONTENT AREA -->
+        <main class="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+
+            <!-- SEARCH BAR & LIVE iNATURALIST QUERY -->
+            <div class="space-y-2">
+                <div class="relative flex items-center">
+                    <i class="fa-solid fa-radar absolute left-3.5 text-holo-cyan text-xs animate-spin-slow"></i>
+                    <input type="text" id="global-search-input" placeholder="Search any animal on Earth (e.g., Tiger, Eagle, Pudú)..." 
+                        class="w-full pl-9 pr-24 py-2.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-xs font-mono text-cyan-100 placeholder-slate-500 focus:outline-none focus:border-holo-cyan focus:shadow-[0_0_15px_rgba(0,243,255,0.3)] transition-all">
+                    <button id="btn-trigger-search" class="absolute right-1.5 px-3 py-1.5 bg-cyan-950 border border-cyan-400 hover:bg-cyan-500 hover:text-slate-950 text-holo-cyan text-[10px] font-mono font-bold rounded-lg transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-globe"></i> LIVE SEARCH
+                    </button>
+                </div>
+                <div id="search-status-banner" class="hidden px-3 py-2 rounded-xl bg-cyan-950/80 border border-cyan-500/40 text-[11px] font-mono text-cyan-300 flex items-center justify-between">
+                    <span id="search-status-text">Querying global iNaturalist index...</span>
+                    <button id="btn-clear-search" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+
+            <!-- HOLO SYSTEM STATUS WIDGET -->
+            <div class="holo-card rounded-2xl p-4 relative overflow-hidden border border-cyan-500/30">
+                <div class="absolute -right-8 -bottom-8 w-28 h-28 bg-cyan-500/10 rounded-full blur-xl pointer-events-none"></div>
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-mono text-holo-cyan font-bold tracking-widest uppercase">Global Biodiversity Hub</span>
+                        <h2 class="text-xl font-mono font-extrabold text-white mt-0.5" id="hero-title">8.7 Million Species</h2>
+                        <p class="text-[11px] font-sans text-slate-400 mt-0.5" id="hero-subtitle">Tap any biological family to fetch all living taxa live.</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-cyan-950 border border-cyan-400/40 flex items-center justify-center text-holo-cyan text-xl shadow-[0_0_15px_rgba(0,243,255,0.2)]">
+                        <i class="fa-solid fa-earth-americas"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAMILY CATEGORIES GRID -->
+            <div id="section-categories" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-mono font-bold text-cyan-300 tracking-wider uppercase flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-holo-cyan"></i> Biological Families
+                    </h3>
+                    <span class="text-[10px] font-mono text-slate-400">14 Core Taxa Hubs</span>
+                </div>
+
+                <div id="family-categories-grid" class="grid grid-cols-2 gap-2.5">
+                    <!-- Category Cards generated dynamically via JavaScript -->
+                </div>
+            </div>
+
+            <!-- DYNAMIC SPECIES GRID PAGE (Rendered when category clicked or searched) -->
+            <div id="section-species-list" class="hidden space-y-3">
+                <div class="flex items-center justify-between border-b border-cyan-900/40 pb-2">
+                    <div class="flex items-center gap-2">
+                        <button id="btn-back-to-categories" class="w-7 h-7 rounded-lg bg-slate-900 border border-cyan-500/30 hover:border-holo-cyan text-holo-cyan flex items-center justify-center transition-all">
+                            <i class="fa-solid fa-arrow-left text-xs"></i>
+                        </button>
+                        <div>
+                            <h3 id="species-view-title" class="text-sm font-mono font-bold text-white uppercase tracking-wider">Cervidae</h3>
+                            <p id="species-view-subtitle" class="text-[10px] font-mono text-slate-400">Fetching live species stream...</p>
+                        </div>
+                    </div>
+                    <span id="species-count-badge" class="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-500/30 text-holo-cyan font-mono text-[10px] font-bold">0 Species</span>
+                </div>
+
+                <!-- Species Grid -->
+                <div id="species-cards-grid" class="grid grid-cols-2 gap-2.5">
+                    <!-- Dynamic cards injected here -->
+                </div>
+
+                <!-- Load More Button -->
+                <div id="load-more-container" class="pt-2 text-center hidden">
+                    <button id="btn-load-more-species" class="w-full py-2.5 rounded-xl bg-cyan-950 border border-cyan-500/40 hover:bg-cyan-900/50 text-holo-cyan font-mono text-xs font-bold transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-angles-down text-xs"></i> FETCH MORE SPECIES
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- BOTTOM HUD DOCK NAV -->
+        <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto holo-card border-t border-cyan-500/30 px-6 py-2 flex items-center justify-around z-30 shadow-2xl">
+            <button id="nav-btn-explore" class="flex flex-col items-center gap-1 text-holo-cyan">
+                <i class="fa-solid fa-compass text-base"></i>
+                <span class="text-[9px] font-mono font-bold">EXPLORE</span>
+            </button>
+
+            <!-- Center Scanner Launch Button -->
+            <button id="nav-btn-scan" class="w-12 h-12 rounded-2xl bg-cyan-950 border-2 border-holo-cyan text-holo-cyan flex items-center justify-center shadow-[0_0_20px_rgba(0,243,255,0.4)] transform -translate-y-3 hover:scale-105 active:scale-95 transition-all">
+                <i class="fa-solid fa-camera text-lg"></i>
+            </button>
+
+            <button id="nav-btn-logbook" onclick="openMyDexLogbook()" class="flex flex-col items-center gap-1 text-slate-400 hover:text-cyan-300 transition-colors">
+                <i class="fa-solid fa-book-journal-whills text-base"></i>
+                <span class="text-[9px] font-mono font-bold">MY DEX</span>
+            </button>
+        </nav>
+
+        <!-- MODAL 1: HOLOGRAPHIC SPECIES DETAIL HUD -->
+        <div id="modal-species-detail" class="fixed inset-0 z-50 flex items-center justify-center p-3 opacity-0 pointer-events-none transition-all duration-300">
+            <!-- Backdrop -->
+            <div class="modal-backdrop absolute inset-0 bg-slate-950/80 backdrop-blur-md"></div>
+
+            <!-- Holographic Card Frame -->
+            <div class="relative w-full max-w-md bg-slate-950 border border-cyan-400/50 rounded-3xl max-h-[92vh] overflow-y-auto z-10 shadow-[0_0_30px_rgba(0,243,255,0.2)] flex flex-col transform scale-95 transition-transform duration-300">
+                
+                <!-- Hero Image Container -->
+                <div class="relative h-64 w-full bg-slate-900 overflow-hidden shrink-0">
+                    <img id="detail-modal-img" src="" class="w-full h-full object-cover">
+                    <div id="detail-modal-silhouette-overlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center text-cyan-400 hidden">
+                        <i class="fa-solid fa-lock text-4xl mb-2 text-cyan-600"></i>
+                        <span class="text-xs font-mono font-bold tracking-widest uppercase">SPECIMEN UNLOGGED</span>
+                    </div>
+
+                    <!-- Top Bar Icons -->
+                    <div class="absolute top-3 inset-x-3 flex items-center justify-between z-10">
+                        <button id="btn-close-detail" class="w-8 h-8 rounded-xl bg-slate-950/80 border border-cyan-500/40 text-cyan-300 flex items-center justify-center hover:bg-cyan-950 transition">
+                            <i class="fa-solid fa-xmark text-sm"></i>
+                        </button>
+
+                        <div class="flex items-center gap-2">
+                            <span id="detail-modal-iucn-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-mono font-bold">LC</span>
+                            <button id="btn-tts-readout" class="px-2.5 py-1 rounded-xl bg-cyan-950 border border-holo-cyan text-holo-cyan text-[10px] font-mono font-bold hover:bg-cyan-500 hover:text-slate-950 transition flex items-center gap-1 shadow-[0_0_10px_rgba(0,243,255,0.3)]">
+                                <i class="fa-solid fa-volume-high"></i> SPEECH SPECS
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950 via-slate-950/80 to-transparent"></div>
+                </div>
+
+                <!-- Detail Content Body -->
+                <div class="p-4 space-y-4 -mt-4 relative z-10 flex-1">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span id="detail-modal-taxa-rank" class="text-[10px] font-mono font-bold text-holo-cyan tracking-wider uppercase">GENUS / SPECIES</span>
+                            <span id="detail-modal-logged-badge" class="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">NOT LOGGED</span>
+                        </div>
+                        <h2 id="detail-modal-common-name" class="text-xl font-mono font-extrabold text-white tracking-tight">Species Common Name</h2>
+                        <p id="detail-modal-sci-name" class="text-xs font-mono italic text-slate-400">Scientific Name</p>
+                    </div>
+
+                    <!-- REAL ANIMAL FIELD CALL PLAYER HUD -->
+                    <div id="audio-call-hud-container" class="p-3 rounded-2xl bg-cyan-950/60 border border-cyan-500/40 relative overflow-hidden hidden">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <button id="btn-play-field-sound" class="w-10 h-10 rounded-xl bg-holo-cyan text-slate-950 flex items-center justify-center text-sm font-bold shadow-[0_0_15px_rgba(0,243,255,0.5)] hover:scale-105 transition-all">
+                                    <i id="audio-play-icon" class="fa-solid fa-play"></i>
+                                </button>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] font-mono font-bold text-holo-cyan tracking-widest uppercase">REAL FIELD CALL</span>
+                                        <div id="audio-eq-bars" class="flex items-end gap-0.5 h-3 hidden">
+                                            <span class="w-0.5 bg-holo-cyan h-full animate-bounce"></span>
+                                            <span class="w-0.5 bg-holo-cyan h-2/3 animate-bounce delay-100"></span>
+                                            <span class="w-0.5 bg-holo-cyan h-full animate-bounce delay-200"></span>
+                                        </div>
+                                    </div>
+                                    <p id="audio-recordist-credit" class="text-[9px] font-mono text-cyan-300/70 truncate max-w-[180px]">Fetching recording...</p>
+                                </div>
+                            </div>
+                            <span id="audio-source-badge" class="px-2 py-0.5 rounded bg-slate-900 border border-cyan-500/30 text-[8px] font-mono text-cyan-400 font-bold uppercase">Xeno-canto</span>
+                        </div>
+                        <audio id="species-audio-element" class="hidden"></audio>
+                    </div>
+
+                    <!-- Futuristic Stat Gauges -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-center">
+                            <span class="text-[9px] font-mono text-slate-400 uppercase block">IUCN Status</span>
+                            <span id="detail-modal-gauge-iucn" class="text-xs font-mono font-bold text-holo-cyan mt-0.5 block">--</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-center">
+                            <span class="text-[9px] font-mono text-slate-400 uppercase block">Diet / Bio-Type</span>
+                            <span id="detail-modal-gauge-diet" class="text-xs font-mono font-bold text-emerald-400 mt-0.5 block">--</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-center">
+                            <span class="text-[9px] font-mono text-slate-400 uppercase block">Activity Cycle</span>
+                            <span id="detail-modal-gauge-cycle" class="text-xs font-mono font-bold text-amber-400 mt-0.5 block">--</span>
+                        </div>
+                    </div>
+
+                    <!-- Additional Regional & Physical Spec Cards -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="p-2 rounded-xl bg-slate-900/80 border border-cyan-900/40 text-left">
+                            <span class="text-[9px] font-mono text-slate-400 uppercase block">Native Biome</span>
+                            <span id="detail-modal-biome" class="text-xs font-mono text-cyan-200 truncate block">Forest / Grasslands</span>
+                        </div>
+                        <div class="p-2 rounded-xl bg-slate-900/80 border border-cyan-900/40 text-left">
+                            <span class="text-[9px] font-mono text-slate-400 uppercase block">Taxon ID & Rank</span>
+                            <span id="detail-modal-gauge-id" class="text-xs font-mono text-cyan-200 truncate block">#0000 • Species</span>
+                        </div>
+                    </div>
+
+                    <!-- Lore Description -->
+                    <div class="space-y-1.5">
+                        <span class="text-[10px] font-mono font-bold text-cyan-300 uppercase tracking-wider block">Bio Intelligence Profile</span>
+                        <p id="detail-modal-lore" class="text-xs text-slate-300 leading-relaxed font-sans bg-slate-900/60 p-3 rounded-xl border border-cyan-900/30">
+                            Loading biological overview...
+                        </p>
+                    </div>
+
+                    <!-- Action Buttons: Real Scan vs Cheat Unlocking -->
+                    <div class="pt-2 flex flex-col gap-2">
+                        <button id="btn-toggle-log-species" class="w-full py-3 rounded-xl bg-cyan-950 border border-holo-cyan text-holo-cyan font-mono font-extrabold text-xs tracking-wider shadow-[0_0_15px_rgba(0,243,255,0.3)] hover:bg-cyan-500 hover:text-slate-950 transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-check"></i> <span id="btn-log-text">REGISTER IN BIODEX LOGBOOK</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- MODAL 2: OPTICAL RETICLE SCANNER MODAL -->
+        <div id="modal-scanner-hud" class="fixed inset-0 z-50 bg-slate-950 text-white flex flex-col justify-between p-4 opacity-0 pointer-events-none transition-all duration-300">
+            <!-- HUD Scanner Top -->
+            <div class="flex items-center justify-between z-10 pt-2">
+                <button id="btn-close-scanner" class="w-9 h-9 rounded-xl bg-slate-900 border border-cyan-500/40 text-cyan-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+                <div class="flex items-center gap-2 bg-cyan-950 border border-cyan-500/40 px-3 py-1 rounded-full font-mono text-[10px] text-holo-cyan">
+                    <span class="w-2 h-2 rounded-full bg-holo-cyan animate-ping"></span>
+                    <span id="scanner-status-tag">GEMINI AI VISION SCANNER</span>
+                </div>
+                <div class="w-9"></div>
+            </div>
+
+            <!-- Viewfinder Lens Frame -->
+            <div class="relative flex-1 my-3 rounded-2xl overflow-hidden border border-cyan-500/40 bg-slate-900/80 flex flex-col items-center justify-center">
+                <!-- Scanning Laser Sweep -->
+                <div id="scanner-laser-line" class="absolute left-2 right-2 h-0.5 bg-holo-cyan shadow-[0_0_20px_#00f3ff] animate-laser hidden z-20"></div>
+
+                <!-- AI Telemetry HUD Text Overlay -->
+                <div id="scanner-telemetry-overlay" class="absolute inset-0 bg-slate-950/80 z-30 flex flex-col items-center justify-center p-6 text-center space-y-3 hidden">
+                    <div class="w-12 h-12 rounded-xl bg-cyan-950 border border-holo-cyan text-holo-cyan flex items-center justify-center text-xl animate-spin">
+                        <i class="fa-solid fa-brain"></i>
+                    </div>
+                    <div>
+                        <div id="telemetry-step" class="font-mono text-xs text-holo-cyan font-bold uppercase tracking-wider">ANALYZING IMAGE WITH GEMINI 2.5 FLASH...</div>
+                        <p id="telemetry-sub" class="font-mono text-[10px] text-cyan-400/70 mt-1">Extracting anatomical features and rosettes...</p>
+                    </div>
+                </div>
+
+                <!-- Reticle HUD Box -->
+                <div class="absolute inset-6 border border-cyan-500/30 rounded-xl pointer-events-none z-10 flex flex-col justify-between p-3 font-mono text-[9px] text-cyan-400">
+                    <div class="flex justify-between">
+                        <span>[SPECTRUM: GEMINI VISION HUD]</span>
+                        <span id="hud-match-rate">CONFIDENCE: --</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span id="hud-region-tag">REGION: SOUTH ASIA</span>
+                        <span>AI SPECIES ROUTING ENGINE</span>
+                    </div>
+                </div>
+
+                <img id="scanner-preview-img" src="" class="w-full h-full object-cover hidden">
+
+                <div id="scanner-prompt" class="text-center p-6 space-y-3">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-cyan-950 border border-cyan-400/50 flex items-center justify-center text-holo-cyan text-2xl animate-pulse">
+                        <i class="fa-solid fa-expand"></i>
+                    </div>
+                    <p class="text-xs font-mono text-cyan-200">Upload animal image to run Gemini AI recognition.</p>
+                </div>
+            </div>
+
+            <!-- Bottom Trigger Panel -->
+            <div class="space-y-3 pb-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-[9px] font-mono text-slate-400 uppercase">PRESET BIOLOGY TARGETS:</span>
+                    <button id="btn-cheat-unlock-random" class="text-[9px] font-mono text-amber-400 hover:text-amber-300 underline">
+                        <i class="fa-solid fa-key text-[8px]"></i> Cheat / Instant Override
+                    </button>
+                </div>
+                
+                <div id="scanner-presets-grid" class="grid grid-cols-4 gap-2">
+                    <!-- Dynamic presets inserted via JS -->
+                </div>
+
+                <div class="flex items-center justify-around pt-2">
+                    <label class="px-4 py-3 rounded-xl bg-slate-900 border border-cyan-500/40 hover:border-holo-cyan text-cyan-300 font-mono text-xs font-bold flex items-center gap-2 cursor-pointer transition">
+                        <i class="fa-solid fa-upload"></i> Upload Image
+                        <input type="file" id="scanner-file-input" accept="image/*" class="hidden">
+                    </label>
+
+                    <button id="btn-fire-shutter" disabled class="px-5 py-3 rounded-xl bg-cyan-950 border-2 border-holo-cyan text-holo-cyan font-mono text-xs font-extrabold flex items-center gap-2 shadow-[0_0_20px_rgba(0,243,255,0.4)] disabled:opacity-40 transition">
+                        <i class="fa-solid fa-wand-magic-sparkles text-sm"></i> GEMINI AI SCAN
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL 3: GEMINI AI CONFIGURATION SETTINGS -->
+        <div id="modal-settings" class="fixed inset-0 z-50 flex items-center justify-center p-3 opacity-0 pointer-events-none transition-all duration-300">
+            <div class="modal-backdrop absolute inset-0 bg-slate-950/80 backdrop-blur-md"></div>
+            <div class="relative w-full max-w-sm bg-slate-950 border border-cyan-400/50 rounded-3xl p-5 z-10 shadow-[0_0_30px_rgba(0,243,255,0.2)] space-y-4 font-mono">
+                <div class="flex items-center justify-between border-b border-cyan-900/40 pb-3">
+                    <div class="flex items-center gap-2 text-holo-cyan">
+                        <i class="fa-solid fa-key text-sm"></i>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-white">Gemini AI Configuration</h3>
+                    </div>
+                    <button id="btn-close-settings" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] text-cyan-300 uppercase block">Gemini API Key</label>
+                    <input type="password" id="input-gemini-key" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-cyan-500/30 text-xs text-cyan-100 placeholder-slate-600 focus:outline-none focus:border-holo-cyan">
+                    <p class="text-[9px] font-sans text-slate-400">Stored locally in your browser. Used for real-time visual recognition via <code class="text-cyan-400">gemini-2.5-flash</code>.</p>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button id="btn-save-gemini-key" class="w-full py-2.5 rounded-xl bg-cyan-950 border border-holo-cyan text-holo-cyan text-xs font-bold hover:bg-cyan-500 hover:text-slate-950 transition">
+                        SAVE KEY
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC ENGINE -->
+    <script>
+        /**
+         * TAXONOMY FAMILIES PRESET CONFIGURATION
+         */
+        const CORE_FAMILIES = [
+            { id: "cervidae", name: "Deer", sciName: "Cervidae", inatId: 42158, icon: "fa-paw", img: "https://images.unsplash.com/photo-1535083783855-76ae62b2914e?auto=format&fit=crop&w=600&q=80" },
+            { id: "felidae", name: "Wild Cats", sciName: "Felidae", inatId: 41944, icon: "fa-cat", img: "https://images.unsplash.com/photo-1561731216-c3a4d99437d5?auto=format&fit=crop&w=600&q=80" },
+            { id: "canidae", name: "Canines", sciName: "Canidae", inatId: 42042, icon: "fa-dog", img: "https://images.unsplash.com/photo-1564466809058-bf4114d55352?auto=format&fit=crop&w=600&q=80" },
+            { id: "ursidae", name: "Bears", sciName: "Ursidae", inatId: 41638, icon: "fa-hippo", img: "https://images.unsplash.com/photo-1530595467537-0b5996c41f2d?auto=format&fit=crop&w=600&q=80" },
+            { id: "primates", name: "Primates", sciName: "Primates", inatId: 43367, icon: "fa-monkey", img: "https://images.unsplash.com/photo-1540573133985-778788177267?auto=format&fit=crop&w=600&q=80" },
+            { id: "reptiles", name: "Reptiles", sciName: "Reptilia", inatId: 26036, icon: "fa-dragon", img: "https://images.unsplash.com/photo-1531386151447-fd76ad50012f?auto=format&fit=crop&w=600&q=80" },
+            { id: "owls", name: "Owls", sciName: "Strigiformes", inatId: 19350, icon: "fa-crow", img: "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=600&q=80" },
+            { id: "marine", name: "Cetaceans / Marine", sciName: "Cetacea", inatId: 152871, icon: "fa-fish", img: "https://images.unsplash.com/photo-1568430460464-02e3456542c2?auto=format&fit=crop&w=600&q=80" },
+            { id: "insects", name: "Insects", sciName: "Insecta", inatId: 47158, icon: "fa-bug", img: "https://images.unsplash.com/photo-1526336024174-e58f5cdd8e13?auto=format&fit=crop&w=600&q=80" },
+            { id: "amphibians", name: "Amphibians", sciName: "Amphibia", inatId: 20978, icon: "fa-frog", img: "https://images.unsplash.com/photo-1550950158-d0d960dff51b?auto=format&fit=crop&w=600&q=80" },
+            { id: "birds", name: "Birds of Prey", sciName: "Accipitridae", inatId: 5067, icon: "fa-feather-pointed", img: "https://images.unsplash.com/photo-1611689342806-0863700ce1e4?auto=format&fit=crop&w=600&q=80" },
+            { id: "elephants", name: "Elephantidae", sciName: "Elephantidae", inatId: 43691, icon: "fa-shield-halved", img: "https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?auto=format&fit=crop&w=600&q=80" },
+            { id: "rhinos", name: "Rhinoceroses", sciName: "Rhinocerotidae", inatId: 43331, icon: "fa-dharmachakra", img: "https://images.unsplash.com/photo-1534567153574-2b12153a87f0?auto=format&fit=crop&w=600&q=80" },
+            { id: "bovidae", name: "Bovidae / Wild Cattle", sciName: "Bovidae", inatId: 42058, icon: "fa-cow", img: "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=600&q=80" }
+        ];
+
+        /**
+         * PRESET TEST IMAGES FOR SCANNER VIEW
+         */
+        const SCANNER_PRESETS = [
+            { name: "Indian Leopard", sciName: "Panthera pardus", img: "https://images.unsplash.com/photo-1561731216-c3a4d99437d5?auto=format&fit=crop&w=600&q=80" },
+            { name: "Bengal Tiger", sciName: "Panthera tigris", img: "https://images.unsplash.com/photo-1508814437933-f0c9d01a9217?auto=format&fit=crop&w=600&q=80" },
+            { name: "Sambar Deer", sciName: "Rusa unicolor", img: "https://images.unsplash.com/photo-1535083783855-76ae62b2914e?auto=format&fit=crop&w=600&q=80" },
+            { name: "Indian Peafowl", sciName: "Pavo cristatus", img: "https://images.unsplash.com/photo-1536514072410-5019a3c69182?auto=format&fit=crop&w=600&q=80" }
+        ];
+
+        /**
+         * STATE MANAGEMENT
+         */
+        const state = {
+            caughtSet: new Set(JSON.parse(localStorage.getItem('biodex_prime_caught') || '["inat-41944-species", "inat-42158-species"]')),
+            soundEnabled: true,
+            selectedRegion: "97395",
+            geminiApiKey: localStorage.getItem('biodex_gemini_api_key') || '',
+            currentCategory: null,
+            loadedSpecies: [],
+            currentPage: 1,
+            selectedSpecies: null,
+            scanImage: null,
+            scanBase64: null,
+            scanMimeType: 'image/jpeg',
+            speechSynth: window.speechSynthesis,
+            activeAudio: null,
+            isPlayingAudio: false
+        };
+
+        function saveStorage() {
+            localStorage.setItem('biodex_prime_caught', JSON.stringify(Array.from(state.caughtSet)));
+            updateHudCount();
+        }
+
+        function updateKeyDot() {
+            const dot = document.getElementById('gemini-key-dot');
+            if (dot) {
+                dot.className = state.geminiApiKey 
+                    ? "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950 shadow-[0_0_8px_#10b981]" 
+                    : "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-slate-950 animate-pulse";
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCategoriesGrid();
+            updateHudCount();
+            updateKeyDot();
+            setupEventListeners();
+            setupScannerPresets();
+        });
+
+        function updateHudCount() {
+            const el = document.getElementById('hud-dex-count');
+            if (el) el.textContent = `${state.caughtSet.size} LOGGED`;
+        }
+
+        function playBeep(freq = 800, type = 'sine', duration = 0.08) {
+            if (!state.soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function renderCategoriesGrid() {
+            const grid = document.getElementById('family-categories-grid');
+            if (!grid) return;
+            
+            grid.innerHTML = CORE_FAMILIES.map(fam => `
+                <div onclick="selectCategory('${fam.id}')" class="holo-card rounded-2xl overflow-hidden cursor-pointer hover:holo-card-glow transition-all duration-300 group flex flex-col justify-between p-3 h-32 relative">
+                    <img src="${fam.img}" class="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-40 group-hover:scale-105 transition-all duration-500">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent"></div>
+                    
+                    <div class="relative z-10 flex items-center justify-between">
+                        <span class="w-7 h-7 rounded-lg bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center text-holo-cyan text-xs">
+                            <i class="fa-solid ${fam.icon}"></i>
+                        </span>
+                        <span class="text-[9px] font-mono text-cyan-400 font-bold uppercase tracking-wider bg-slate-900/80 px-1.5 py-0.5 rounded border border-cyan-900/50">TAXA</span>
+                    </div>
+
+                    <div class="relative z-10">
+                        <h4 class="font-mono font-extrabold text-sm text-white group-hover:text-holo-cyan transition-colors">${fam.name}</h4>
+                        <p class="font-mono text-[10px] italic text-cyan-300/70">${fam.sciName}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function selectCategory(catId) {
+            playBeep(900, 'triangle', 0.05);
+            const fam = CORE_FAMILIES.find(f => f.id === catId);
+            if (!fam) return;
+
+            state.currentCategory = fam;
+            state.currentPage = 1;
+            state.loadedSpecies = [];
+
+            document.getElementById('section-categories').classList.add('hidden');
+            document.getElementById('section-species-list').classList.remove('hidden');
+            document.getElementById('species-view-title').textContent = fam.name;
+            document.getElementById('species-view-subtitle').textContent = `Fetching biological list for ${fam.sciName}...`;
+            
+            await fetchSpeciesForCategory(fam.inatId);
+        }
+
+        async function fetchSpeciesForCategory(inatTaxonId, page = 1) {
+            const grid = document.getElementById('species-cards-grid');
+            if (page === 1) {
+                grid.innerHTML = `<div class="col-span-2 py-12 text-center font-mono text-xs text-holo-cyan animate-pulse"><i class="fa-solid fa-satellite-dish text-xl mb-2"></i><br>QUERYING INATURALIST SPECIES MATRIX...</div>`;
+            }
+
+            try {
+                let url = `https://api.inaturalist.org/v1/taxa?taxon_id=${inatTaxonId}&rank=species&per_page=20&page=${page}`;
+                if (state.selectedRegion && state.selectedRegion !== "0") {
+                    url += `&place_id=${state.selectedRegion}`;
+                }
+
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                const speciesList = (data.results || []).map(item => ({
+                    id: `inat-${item.id}`,
+                    inatId: item.id,
+                    commonName: item.preferred_common_name || item.name,
+                    sciName: item.name,
+                    rank: item.rank,
+                    img: item.default_photo ? item.default_photo.medium_url : 'https://images.unsplash.com/photo-1535083783855-76ae62b2914e?auto=format&fit=crop&w=600&q=80',
+                    iucn: item.conservation_status ? item.conservation_status.status_name : 'Unknown',
+                    lore: item.wikipedia_summary || `${item.preferred_common_name || item.name} (${item.name}) is a species observed in nature habitats.`
+                }));
+
+                state.loadedSpecies = page === 1 ? speciesList : [...state.loadedSpecies, ...speciesList];
+                renderSpeciesCards(state.loadedSpecies);
+
+                document.getElementById('species-view-subtitle').textContent = `${state.currentCategory ? state.currentCategory.sciName : 'Global Query'} • Page ${page}`;
+                document.getElementById('species-count-badge').textContent = `${state.loadedSpecies.length} Loaded`;
+                
+                const loadMoreBtn = document.getElementById('load-more-container');
+                if (data.results && data.results.length >= 20) {
+                    loadMoreBtn.classList.remove('hidden');
+                } else {
+                    loadMoreBtn.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error("iNaturalist Fetch Error:", err);
+                grid.innerHTML = `<div class="col-span-2 py-8 text-center font-mono text-xs text-red-400">Failed to query species matrix. Check network connection.</div>`;
+            }
+        }
+
+        function renderSpeciesCards(speciesArray) {
+            const grid = document.getElementById('species-cards-grid');
+            if (!grid) return;
+
+            grid.innerHTML = speciesArray.map(sp => {
+                const isLogged = state.caughtSet.has(sp.id);
+                return `
+                    <div onclick="openSpeciesDetail('${sp.id}')" class="holo-card rounded-2xl overflow-hidden cursor-pointer hover:border-cyan-400 transition-all p-2.5 space-y-2 relative group">
+                        <div class="relative h-28 rounded-xl overflow-hidden bg-slate-900">
+                            <img src="${sp.img}" class="w-full h-full object-cover ${isLogged ? '' : 'holo-silhouette'} transition-all duration-300">
+                            <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold ${isLogged ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/50' : 'bg-slate-900/80 text-slate-400 border border-slate-700'}">
+                                ${isLogged ? 'LOGGED' : 'UNKNOWN'}
+                            </span>
+                        </div>
+                        <div>
+                            <h5 class="font-mono font-extrabold text-xs text-white truncate group-hover:text-holo-cyan transition-colors">${sp.commonName}</h5>
+                            <p class="font-mono text-[9px] italic text-slate-400 truncate">${sp.sciName}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * MY DEX LOGBOOK FILTER & RENDER ENGINE
+         */
+        async function openMyDexLogbook() {
+            playBeep(950, 'sine', 0.08);
+            document.getElementById('section-categories').classList.add('hidden');
+            document.getElementById('section-species-list').classList.remove('hidden');
+            document.getElementById('species-view-title').textContent = "MY BIODEX COLLECTION";
+            document.getElementById('species-view-subtitle').textContent = "Registered & Scanned Species";
+            
+            const banner = document.getElementById('search-status-banner');
+            banner.classList.remove('hidden');
+            document.getElementById('search-status-text').textContent = `Loading ${state.caughtSet.size} registered species...`;
+
+            const taxonIds = Array.from(state.caughtSet).map(id => id.replace('inat-', '').replace('-species', '')).filter(id => !isNaN(id));
+            
+            if (taxonIds.length === 0) {
+                document.getElementById('species-cards-grid').innerHTML = `<div class="col-span-2 py-12 text-center font-mono text-xs text-cyan-400">YOUR BIODEX LOG IS EMPTY.<br>Scan animals in the camera viewfinder or browse categories to populate.</div>`;
+                document.getElementById('species-count-badge').textContent = '0 Logged';
+                document.getElementById('load-more-container').classList.add('hidden');
+                return;
+            }
+
+            try {
+                const url = `https://api.inaturalist.org/v1/taxa/${taxonIds.join(',')}`;
+                const res = await fetch(url);
+                const data = await res.json();
+
+                state.loadedSpecies = (data.results || []).map(item => ({
+                    id: `inat-${item.id}`,
+                    inatId: item.id,
+                    commonName: item.preferred_common_name || item.name,
+                    sciName: item.name,
+                    rank: item.rank,
+                    img: item.default_photo ? item.default_photo.medium_url : 'https://images.unsplash.com/photo-1535083783855-76ae62b2914e?auto=format&fit=crop&w=600&q=80',
+                    iucn: item.conservation_status ? item.conservation_status.status_name : 'Unknown',
+                    lore: item.wikipedia_summary || `${item.preferred_common_name || item.name} registered in personal BioDex collection.`
+                }));
+
+                renderSpeciesCards(state.loadedSpecies);
+                document.getElementById('species-count-badge').textContent = `${state.loadedSpecies.length} Logged`;
+                document.getElementById('search-status-text').textContent = `Displaying ${state.loadedSpecies.length} species in your personal BioDex collection.`;
+                document.getElementById('load-more-container').classList.add('hidden');
+            } catch (err) {
+                console.error("My Dex load error:", err);
+                document.getElementById('species-cards-grid').innerHTML = `<div class="col-span-2 py-8 text-center font-mono text-xs text-red-400">Error loading personal collection list.</div>`;
+            }
+        }
+
+        function openSpeciesDetail(spId) {
+            playBeep(1000, 'sine', 0.06);
+            const sp = state.loadedSpecies.find(s => s.id === spId);
+            if (!sp) return;
+
+            state.selectedSpecies = sp;
+            const isLogged = state.caughtSet.has(sp.id);
+
+            const sciLower = (sp.sciName || '').toLowerCase();
+            const comLower = (sp.commonName || '').toLowerCase();
+            
+            let diet = "Omnivore";
+            let activity = "Diurnal";
+
+            if (sciLower.includes('panthera') || sciLower.includes('felis') || sciLower.includes('canis') || sciLower.includes('crocuta') || sciLower.includes('accipitr') || comLower.includes('tiger') || comLower.includes('leopard') || comLower.includes('lion') || comLower.includes('wolf') || comLower.includes('owl') || comLower.includes('falcon') || comLower.includes('eagle')) {
+                diet = "Carnivore";
+                activity = "Nocturnal / Crepuscular";
+            } else if (sciLower.includes('cervus') || sciLower.includes('rusa') || sciLower.includes('elephas') || sciLower.includes('rhinoceros') || sciLower.includes('bos') || sciLower.includes('capra') || comLower.includes('deer') || comLower.includes('bison') || comLower.includes('cow') || comLower.includes('rhino') || comLower.includes('elephant')) {
+                diet = "Herbivore";
+                activity = "Diurnal / Crepuscular";
+            }
+
+            const iucnText = sp.iucn || 'Least Concern';
+            let iucnAbbr = "LC";
+            let iucnColor = "bg-emerald-500/20 border-emerald-400 text-emerald-300";
+
+            if (iucnText.toLowerCase().includes('endangered')) {
+                iucnAbbr = "EN";
+                iucnColor = "bg-red-500/20 border-red-400 text-red-300";
+            } else if (iucnText.toLowerCase().includes('vulnerable')) {
+                iucnAbbr = "VU";
+                iucnColor = "bg-amber-500/20 border-amber-400 text-amber-300";
+            } else if (iucnText.toLowerCase().includes('critical')) {
+                iucnAbbr = "CR";
+                iucnColor = "bg-red-600/30 border-red-500 text-red-200 animate-pulse";
+            } else if (iucnText.toLowerCase().includes('near threatened')) {
+                iucnAbbr = "NT";
+                iucnColor = "bg-yellow-500/20 border-yellow-400 text-yellow-300";
+            }
+
+            const topIucnPill = document.getElementById('detail-modal-iucn-pill');
+            if (topIucnPill) {
+                topIucnPill.textContent = iucnAbbr;
+                topIucnPill.className = `px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold ${iucnColor}`;
+            }
+
+            document.getElementById('detail-modal-img').src = sp.img;
+            document.getElementById('detail-modal-common-name').textContent = sp.commonName;
+            document.getElementById('detail-modal-sci-name').textContent = sp.sciName;
+            document.getElementById('detail-modal-gauge-id').textContent = `#${sp.inatId} • ${sp.rank || 'Species'}`;
+            document.getElementById('detail-modal-gauge-iucn').textContent = iucnText;
+            document.getElementById('detail-modal-gauge-diet').textContent = diet;
+            document.getElementById('detail-modal-gauge-cycle').textContent = activity;
+            document.getElementById('detail-modal-lore').innerHTML = sp.lore;
+
+            const badge = document.getElementById('detail-modal-logged-badge');
+            const logBtnText = document.getElementById('btn-log-text');
+            const overlay = document.getElementById('detail-modal-silhouette-overlay');
+
+            if (isLogged) {
+                badge.textContent = "REGISTERED";
+                badge.className = "text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/50";
+                logBtnText.textContent = "REMOVE FROM LOGBOOK";
+                overlay.classList.add('hidden');
+                document.getElementById('detail-modal-img').classList.remove('holo-silhouette');
+            } else {
+                badge.textContent = "NOT LOGGED";
+                badge.className = "text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700";
+                logBtnText.textContent = "REGISTER IN BIODEX LOGBOOK";
+                overlay.classList.remove('hidden');
+                document.getElementById('detail-modal-img').classList.add('holo-silhouette');
+            }
+
+            fetchSpeciesSound(sp.sciName);
+            document.getElementById('modal-species-detail').classList.add('modal-active');
+        }
+
+        function closeDetailModal() {
+            playBeep(400, 'sine', 0.05);
+            document.getElementById('modal-species-detail').classList.remove('modal-active');
+            stopAudioCall();
+        }
+
+        function toggleLogCurrentSpecies() {
+            if (!state.selectedSpecies) return;
+            const spId = state.selectedSpecies.id;
+            
+            if (state.caughtSet.has(spId)) {
+                state.caughtSet.delete(spId);
+                playBeep(400, 'square', 0.1);
+            } else {
+                state.caughtSet.add(spId);
+                playBeep(1200, 'sine', 0.15);
+            }
+
+            saveStorage();
+            openSpeciesDetail(spId);
+            if (state.loadedSpecies.length) renderSpeciesCards(state.loadedSpecies);
+        }
+
+        function speakSpeciesSpecs() {
+            if (!state.selectedSpecies || !state.speechSynth) return;
+            state.speechSynth.cancel();
+
+            const text = `BioDex entry: ${state.selectedSpecies.commonName}. Scientific classification: ${state.selectedSpecies.sciName}. Status: ${state.selectedSpecies.iucn}.`;
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 0.95;
+            utter.pitch = 0.9;
+            state.speechSynth.speak(utter);
+        }
+
+        async function fetchSpeciesSound(sciName) {
+            const container = document.getElementById('audio-call-hud-container');
+            const creditText = document.getElementById('audio-recordist-credit');
+            const badge = document.getElementById('audio-source-badge');
+            const audioElem = document.getElementById('species-audio-element');
+
+            container.classList.remove('hidden');
+            creditText.textContent = "Searching bio-acoustic databases...";
+            stopAudioCall();
+
+            try {
+                const parts = sciName.split(' ');
+                const genus = parts[0] || '';
+                const species = parts[1] || '';
+
+                const xcUrl = `https://xeno-canto.org/api/2/recordings?query=genus:${genus}+sp:${species}`;
+                const res = await fetch(xcUrl);
+                const data = await res.json();
+
+                if (data.recordings && data.recordings.length > 0) {
+                    const rec = data.recordings[0];
+                    audioElem.src = rec.file.startsWith('http') ? rec.file : `https:${rec.file}`;
+                    creditText.textContent = `Recordist: ${rec.rec} (${rec.cnt})`;
+                    badge.textContent = "Xeno-canto";
+                    return;
+                }
+
+                const inatAudioUrl = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciName)}&has[]=sounds&per_page=1`;
+                const inatRes = await fetch(inatAudioUrl);
+                const inatData = await inatRes.json();
+
+                if (inatData.results && inatData.results.length > 0 && inatData.results[0].sounds.length > 0) {
+                    const sound = inatData.results[0].sounds[0];
+                    audioElem.src = sound.file_url;
+                    creditText.textContent = `Observer: ${inatData.results[0].user.login}`;
+                    badge.textContent = "iNaturalist Sound";
+                    return;
+                }
+
+                creditText.textContent = "No field recording found for species.";
+            } catch (err) {
+                console.error("Audio API fetch error:", err);
+                creditText.textContent = "Audio stream unavailable.";
+            }
+        }
+
+        function togglePlayFieldSound() {
+            const audioElem = document.getElementById('species-audio-element');
+            const playIcon = document.getElementById('audio-play-icon');
+            const eqBars = document.getElementById('audio-eq-bars');
+
+            if (!audioElem.src) return;
+
+            if (state.isPlayingAudio) {
+                stopAudioCall();
+            } else {
+                audioElem.play().then(() => {
+                    state.isPlayingAudio = true;
+                    playIcon.className = "fa-solid fa-pause";
+                    eqBars.classList.remove('hidden');
+                }).catch(e => console.error("Play sound error:", e));
+            }
+
+            audioElem.onended = () => stopAudioCall();
+        }
+
+        function stopAudioCall() {
+            const audioElem = document.getElementById('species-audio-element');
+            const playIcon = document.getElementById('audio-play-icon');
+            const eqBars = document.getElementById('audio-eq-bars');
+
+            if (audioElem) {
+                audioElem.pause();
+                audioElem.currentTime = 0;
+            }
+            state.isPlayingAudio = false;
+            if (playIcon) playIcon.className = "fa-solid fa-play";
+            if (eqBars) eqBars.classList.add('hidden');
+        }
+
+        function openScannerModal() {
+            playBeep(1100, 'sine', 0.08);
+            document.getElementById('modal-scanner-hud').classList.add('modal-active');
+            updateHudRegionTag();
+        }
+
+        function closeScannerModal() {
+            playBeep(400, 'sine', 0.05);
+            document.getElementById('modal-scanner-hud').classList.remove('modal-active');
+            resetScannerView();
+        }
+
+        function updateHudRegionTag() {
+            const sel = document.getElementById('region-selector');
+            const text = sel.options[sel.selectedIndex].text;
+            document.getElementById('hud-region-tag').textContent = `REGION: ${text.toUpperCase()}`;
+        }
+
+        function setupScannerPresets() {
+            const grid = document.getElementById('scanner-presets-grid');
+            if (!grid) return;
+
+            grid.innerHTML = SCANNER_PRESETS.map(p => `
+                <div onclick="selectScannerPreset('${p.img}', '${p.name}')" class="h-16 rounded-xl overflow-hidden border border-cyan-500/30 cursor-pointer hover:border-holo-cyan transition relative group">
+                    <img src="${p.img}" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 to-transparent flex items-end p-1">
+                        <span class="text-[8px] font-mono text-cyan-200 truncate font-bold">${p.name}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function selectScannerPreset(imgUrl, name) {
+            playBeep(800, 'triangle', 0.04);
+            const preview = document.getElementById('scanner-preview-img');
+            const prompt = document.getElementById('scanner-prompt');
+            const shutter = document.getElementById('btn-fire-shutter');
+
+            preview.src = imgUrl;
+            preview.classList.remove('hidden');
+            prompt.classList.add('hidden');
+            shutter.disabled = false;
+
+            state.scanImage = imgUrl;
+            state.scanBase64 = null;
+            state.scanMimeType = 'image/jpeg';
+
+            try {
+                const res = await fetch(imgUrl, { mode: 'cors' });
+                if (!res.ok) throw new Error(`Preset image download failed (${res.status})`);
+                const blob = await res.blob();
+                state.scanMimeType = blob.type || 'image/jpeg';
+                state.scanBase64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+                    reader.onerror = () => reject(new Error('Could not read preset image'));
+                    reader.readAsDataURL(blob);
+                });
+            } catch (err) {
+                console.error("Preset image could not be prepared for Gemini:", err);
+                state.scanBase64 = null;
+                document.getElementById('telemetry-sub').textContent =
+                    'This preset image cannot be sent from its host. Upload a local image instead.';
+            }
+        }
+
+        function handleFileInput(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (!file.type || !file.type.startsWith('image/')) {
+                alert('Please choose a valid image file.');
+                e.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const dataUrl = String(evt.target.result);
+                const preview = document.getElementById('scanner-preview-img');
+                preview.src = dataUrl;
+                preview.classList.remove('hidden');
+                document.getElementById('scanner-prompt').classList.add('hidden');
+                document.getElementById('btn-fire-shutter').disabled = false;
+
+                state.scanImage = dataUrl;
+                state.scanBase64 = dataUrl.split(',')[1] || null;
+                state.scanMimeType = file.type;
+            };
+            reader.onerror = () => alert('The selected image could not be read.');
+            reader.readAsDataURL(file);
+        }
+
+
+        async function triggerGeminiScan() {
+            if (!state.scanImage) return;
+
+            const telemetry = document.getElementById('scanner-telemetry-overlay');
+            const laser = document.getElementById('scanner-laser-line');
+            const stepText = document.getElementById('telemetry-step');
+            const subText = document.getElementById('telemetry-sub');
+            const confidenceTag = document.getElementById('hud-match-rate');
+            const shutter = document.getElementById('btn-fire-shutter');
+
+            telemetry.classList.remove('hidden');
+            laser.classList.remove('hidden');
+            shutter.disabled = true;
+            playBeep(1200, 'sawtooth', 0.2);
+
+            try {
+                if (!state.geminiApiKey) {
+                    throw new Error('Gemini API key missing. Open Settings and add your own key.');
+                }
+                if (!state.scanBase64) {
+                    throw new Error('The selected image is not ready to send. Please upload the image again.');
+                }
+
+                stepText.textContent = 'SENDING YOUR IMAGE TO GEMINI...';
+                subText.textContent = 'Analyzing the uploaded pixels; no preset species is being assumed.';
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(state.geminiApiKey)}`;
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            role: 'user',
+                            parts: [
+                                { text: 'Identify the animal actually visible in this image. Do not guess based on filenames, preset labels, or prior examples. If no animal is visible or the image is unclear, say so. Return only JSON with these keys: scientific_name (a valid binomial if confidently identifiable, otherwise an empty string), common_name, and notes (brief visual evidence and uncertainty).' },
+                                { inline_data: { mime_type: state.scanMimeType || 'image/jpeg', data: state.scanBase64 } }
+                            ]
+                        }],
+                        generationConfig: {
+                            responseMimeType: 'application/json',
+                            temperature: 0.1
+                        }
+                    })
+                });
+
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const apiMessage = payload?.error?.message || `Gemini request failed (${response.status})`;
+                    throw new Error(apiMessage);
+                }
+
+                const rawText = payload?.candidates?.[0]?.content?.parts
+                    ?.map(part => part.text || '').join('').trim();
+                if (!rawText) throw new Error('Gemini returned no identification. Try a clearer image.');
+
+                let identification;
+                try {
+                    identification = JSON.parse(rawText);
+                } catch {
+                    throw new Error('Gemini returned an unreadable response. Please scan again.');
+                }
+
+                const detectedName = String(identification.scientific_name || '').trim();
+                const commonName = String(identification.common_name || '').trim();
+                const visualNotes = String(identification.notes || '').trim();
+
+                if (!detectedName && !commonName) {
+                    throw new Error(visualNotes || 'No animal could be confidently identified in this image.');
+                }
+
+                stepText.textContent = `DETECTED: ${(commonName || detectedName).toUpperCase()}`;
+                subText.textContent = visualNotes || 'Checking the identification against iNaturalist records...';
+                confidenceTag.textContent = 'AI IDENTIFICATION';
+
+                const found = await searchAndOpenSpecies(detectedName || commonName);
+                if (!found) {
+                    throw new Error(`Gemini identified "${detectedName || commonName}", but no matching iNaturalist species record was found. Try a clearer image or use Live Search.`);
+                }
+                closeScannerModal();
+            } catch (err) {
+                console.error('Gemini Scan Error:', err);
+                stepText.textContent = 'SCAN FAILED — NO SPECIES AUTO-SELECTED';
+                subText.textContent = err.message || 'Gemini could not analyze this image.';
+                confidenceTag.textContent = 'CONFIDENCE: N/A';
+                alert(`BioDex scan failed: ${err.message || err}. No default animal has been substituted.`);
+            } finally {
+                telemetry.classList.add('hidden');
+                laser.classList.add('hidden');
+                shutter.disabled = false;
+            }
+        }
+
+        function resetScannerView() {
+            document.getElementById('scanner-preview-img').classList.add('hidden');
+            document.getElementById('scanner-prompt').classList.remove('hidden');
+            document.getElementById('btn-fire-shutter').disabled = true;
+            state.scanImage = null;
+            state.scanBase64 = null;
+            state.scanMimeType = 'image/jpeg';
+            document.getElementById('scanner-file-input').value = '';
+        }
+
+        async function triggerGlobalSearch() {
+            const query = document.getElementById('global-search-input').value.trim();
+            if (!query) return;
+
+            playBeep(950, 'sine', 0.05);
+            const banner = document.getElementById('search-status-banner');
+            const bannerText = document.getElementById('search-status-text');
+
+            banner.classList.remove('hidden');
+            bannerText.textContent = `Searching iNaturalist index for "${query}"...`;
+
+            document.getElementById('section-categories').classList.add('hidden');
+            document.getElementById('section-species-list').classList.remove('hidden');
+            document.getElementById('species-view-title').textContent = `SEARCH: ${query.toUpperCase()}`;
+            document.getElementById('species-view-subtitle').textContent = "Live Biological Query Results";
+
+            try {
+                let url = `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(query)}&rank=species&per_page=20`;
+                if (state.selectedRegion && state.selectedRegion !== "0") {
+                    url += `&place_id=${state.selectedRegion}`;
+                }
+
+                const res = await fetch(url);
+                const data = await res.json();
+
+                state.loadedSpecies = (data.results || []).map(item => ({
+                    id: `inat-${item.id}`,
+                    inatId: item.id,
+                    commonName: item.preferred_common_name || item.name,
+                    sciName: item.name,
+                    rank: item.rank,
+                    img: item.default_photo ? item.default_photo.medium_url : 'https://images.unsplash.com/photo-1535083783855-76ae62b2914e?auto=format&fit=crop&w=600&q=80',
+                    iucn: item.conservation_status ? item.conservation_status.status_name : 'Unknown',
+                    lore: item.wikipedia_summary || `${item.preferred_common_name || item.name} (${item.name}) is a species observed in global biological indices.`
+                }));
+
+                renderSpeciesCards(state.loadedSpecies);
+                document.getElementById('species-count-badge').textContent = `${state.loadedSpecies.length} Found`;
+                bannerText.textContent = `Found ${state.loadedSpecies.length} species matching "${query}"`;
+            } catch (err) {
+                console.error("Search error:", err);
+                bannerText.textContent = `Search failed. Check query string.`;
+            }
+        }
+
+        async function searchAndOpenSpecies(queryName) {
+            try {
+                const res = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(queryName)}&rank=species&per_page=10`);
+                if (!res.ok) throw new Error(`iNaturalist lookup failed (${res.status})`);
+                const data = await res.json();
+                const results = data.results || [];
+                const normalized = String(queryName).trim().toLowerCase();
+                const item = results.find(candidate =>
+                    String(candidate.name || '').toLowerCase() === normalized
+                ) || results.find(candidate =>
+                    String(candidate.preferred_common_name || '').toLowerCase() === normalized
+                ) || (results.length === 1 ? results[0] : null);
+
+                if (!item) return false;
+
+                const sp = {
+                    id: `inat-${item.id}`,
+                    inatId: item.id,
+                    commonName: item.preferred_common_name || item.name,
+                    sciName: item.name,
+                    rank: item.rank,
+                    img: item.default_photo ? item.default_photo.medium_url : '',
+                    iucn: item.conservation_status ? item.conservation_status.status_name : 'Unknown',
+                    lore: item.wikipedia_summary || `${item.preferred_common_name || item.name} observed species profile.`
+                };
+                state.loadedSpecies = [sp, ...state.loadedSpecies.filter(existing => existing.id !== sp.id)];
+                state.caughtSet.add(sp.id);
+                saveStorage();
+                openSpeciesDetail(sp.id);
+                return true;
+            } catch (e) {
+                console.error('Direct species search failed:', e);
+                throw e;
+            }
+        }
+
+        function setupEventListeners() {
+            document.getElementById('btn-open-settings').onclick = () => {
+                document.getElementById('modal-settings').classList.add('modal-active');
+                document.getElementById('input-gemini-key').value = state.geminiApiKey;
+            };
+            document.getElementById('btn-close-settings').onclick = () => {
+                document.getElementById('modal-settings').classList.remove('modal-active');
+            };
+            document.getElementById('btn-save-gemini-key').onclick = () => {
+                const key = document.getElementById('input-gemini-key').value.trim();
+                state.geminiApiKey = key;
+                if (key) localStorage.setItem('biodex_gemini_api_key', key);
+                else localStorage.removeItem('biodex_gemini_api_key');
+                updateKeyDot();
+                document.getElementById('modal-settings').classList.remove('modal-active');
+            };
+
+            document.getElementById('btn-toggle-sound').onclick = () => {
+                state.soundEnabled = !state.soundEnabled;
+                document.getElementById('sound-icon').className = state.soundEnabled ? 'fa-solid fa-volume-high text-xs' : 'fa-solid fa-volume-xmark text-xs text-red-400';
+            };
+
+            document.getElementById('region-selector').onchange = (e) => {
+                state.selectedRegion = e.target.value;
+                if (state.currentCategory) fetchSpeciesForCategory(state.currentCategory.inatId);
+            };
+
+            document.getElementById('btn-back-to-categories').onclick = () => {
+                document.getElementById('section-species-list').classList.add('hidden');
+                document.getElementById('section-categories').classList.remove('hidden');
+            };
+            document.getElementById('nav-btn-explore').onclick = () => {
+                document.getElementById('section-species-list').classList.add('hidden');
+                document.getElementById('section-categories').classList.remove('hidden');
+            };
+            document.getElementById('nav-btn-scan').onclick = openScannerModal;
+            document.getElementById('btn-close-scanner').onclick = closeScannerModal;
+
+            document.getElementById('btn-close-detail').onclick = closeDetailModal;
+            document.getElementById('btn-toggle-log-species').onclick = toggleLogCurrentSpecies;
+            document.getElementById('btn-tts-readout').onclick = speakSpeciesSpecs;
+            document.getElementById('btn-play-field-sound').onclick = togglePlayFieldSound;
+
+            document.getElementById('btn-trigger-search').onclick = triggerGlobalSearch;
+            document.getElementById('global-search-input').onkeyup = (e) => { if (e.key === 'Enter') triggerGlobalSearch(); };
+            document.getElementById('btn-clear-search').onclick = () => {
+                document.getElementById('global-search-input').value = '';
+                document.getElementById('search-status-banner').classList.add('hidden');
+            };
+
+            document.getElementById('scanner-file-input').onchange = handleFileInput;
+            document.getElementById('btn-fire-shutter').onclick = triggerGeminiScan;
+            document.getElementById('btn-cheat-unlock-random').onclick = () => {
+                searchAndOpenSpecies("Panthera pardus");
+                closeScannerModal();
+            };
+            document.getElementById('btn-load-more-species').onclick = () => {
+                state.currentPage++;
+                if (state.currentCategory) fetchSpeciesForCategory(state.currentCategory.inatId, state.currentPage);
+            };
+        }
+    </script>
+<script>
+['inat-41944-species','inat-42158-species'].forEach(id => state.caughtSet.delete(id));
+localStorage.setItem('biodex_prime_caught', JSON.stringify([...state.caughtSet]));
+
+const oldOpen = openSpeciesDetail;
+openSpeciesDetail = function (id) {
+  oldOpen(id);
+  const sp = state.loadedSpecies.find(s => s.id === id);
+  if (!sp) return;
+  const t = String(sp.iucn).toLowerCase();
+  const pill = document.getElementById('detail-modal-iucn-pill');
+  if (t.includes('critical')) pill.textContent = 'CR';
+  if (t === 'unknown') pill.textContent = '?';
+};
+
+fetchSpeciesSound = async function (name) {
+  const audio = document.getElementById('species-audio-element');
+  const credit = document.getElementById('audio-recordist-credit');
+  const id = state.selectedSpecies?.inatId;
+  document.getElementById('audio-call-hud-container').classList.remove('hidden');
+  document.getElementById('audio-source-badge').textContent = 'iNaturalist';
+  stopAudioCall();
+  audio.onerror = null;
+  audio.removeAttribute('src');
+  credit.textContent = 'Searching...';
+  try {
+    const r = await fetch(`https://api.inaturalist.org/v1/observations?taxon_id=${id}&sounds=true&photos=false&quality_grade=research&order_by=votes&per_page=20`);
+    if (!r.ok) throw new Error(r.status);
+    const clips = (await r.json()).results.flatMap(o => (o.sounds || [])
+      .filter(c => c.file_url && (!c.file_content_type || audio.canPlayType(c.file_content_type)))
+      .map(c => ({ url: c.file_url, by: o.user.login })));
+    if (state.selectedSpecies?.inatId !== id) return;
+    const next = () => {
+      const clip = clips.shift();
+      if (!clip) {
+        audio.removeAttribute('src');
+        credit.textContent = 'No playable recording for this animal.';
+        return;
+      }
+      audio.src = clip.url;
+      credit.textContent = `Recorded by ${clip.by}`;
+    };
+    // If a clip fails to load, move on to the next one
+    audio.onerror = () => { stopAudioCall(); next(); };
+    next();
+  } catch { credit.textContent = 'Could not reach iNaturalist. Reopen to retry.'; }
+};
+
+const oldSearch = searchAndOpenSpecies;
+searchAndOpenSpecies = async function (name) {
+  if (await oldSearch(name)) return true;
+  const r = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(name)}&rank=species&per_page=1`);
+  const top = (await r.json()).results?.[0];
+  return top ? oldSearch(top.name) : false;
+};
+
+// Fuller descriptions from the iNaturalist species record
+const openBasic = openSpeciesDetail;
+openSpeciesDetail = async function (id) {
+  openBasic(id);
+  const sp = state.loadedSpecies.find(s => s.id === id);
+  if (!sp) return;
+  try {
+    const r = await fetch(`https://api.inaturalist.org/v1/taxa/${sp.inatId}`);
+    const t = (await r.json()).results?.[0];
+    if (!t || state.selectedSpecies?.id !== id) return;
+    const box = document.createElement('div');
+    box.innerHTML = t.wikipedia_summary || sp.lore;
+    const family = t.ancestors?.find(a => a.rank === 'family');
+    const lines = [box.textContent];
+    if (family) lines.push(`Family: ${family.preferred_common_name || family.name} (${family.name})`);
+    if (t.observations_count) lines.push(`Sightings on iNaturalist: ${t.observations_count.toLocaleString()}`);
+    const lore = document.getElementById('detail-modal-lore');
+    lore.style.whiteSpace = 'pre-line';
+    lore.textContent = lines.join('\n\n');
+  } catch {}
+};
+
+// Field-journal look: forest greens, warm neutrals, no sci-fi effects
+const green = {100:'#eef3e4',200:'#dfe8cc',300:'#c6d5a8',400:'#a8bf82',500:'#849e5f',600:'#667f47',900:'#34422a',950:'#26311f'};
+const bark = {100:'#f6f1e7',200:'#e9e1d2',300:'#d6ccb9',400:'#b5a994',500:'#8c816e',600:'#6b6253',700:'#514a3f',800:'#3a352d',900:'#2b2721',950:'#1f1c18'};
+tailwind.config = { darkMode: 'class', theme: { extend: {
+  colors: { cyan: green, slate: bark, holo: { cyan: '#d9b86c' } },
+  fontFamily: { mono: ['Georgia', 'serif'], sans: ['Georgia', 'serif'] }
+} } };
+const css = document.createElement('style');
+css.textContent = `
+  .grid-bg, .scanline-overlay { background-image: none !important; background: #1f1c18 !important; }
+  .holo-card { background: #2b2721 !important; border-color: #514a3f !important; box-shadow: none !important; }
+  #app * { box-shadow: none !important; text-shadow: none !important; letter-spacing: normal !important; }
+  .animate-pulse-glow { animation: none !important; filter: none !important; }
+  .holo-silhouette { filter: grayscale(1) brightness(0.4) !important; }
+`;
+document.head.appendChild(css);
+document.getElementById('hero-title').textContent = 'Your Field Journal';
+
+// Surprise: meet a random animal
+const dice = document.createElement('button');
+dice.textContent = '🎲 Surprise me';
+dice.style.cssText = 'width:100%;padding:12px;border-radius:12px;border:1px solid #d9b86c;color:#d9b86c;font-weight:bold';
+document.getElementById('section-categories').prepend(dice);
+dice.onclick = async () => {
+  dice.textContent = 'Looking in the bushes...';
+  try {
+    const page = 1 + Math.floor(Math.random() * 500);
+    const r = await fetch(`https://api.inaturalist.org/v1/observations/species_counts?taxon_id=1&quality_grade=research&per_page=1&page=${page}`);
+    const t = (await r.json()).results[0].taxon;
+    const sp = {
+      id: `inat-${t.id}`, inatId: t.id, rank: t.rank,
+      commonName: t.preferred_common_name || t.name, sciName: t.name,
+      img: t.default_photo?.medium_url || '',
+      iucn: t.conservation_status?.status_name || 'Unknown',
+      lore: t.wikipedia_summary || ''
+    };
+    state.loadedSpecies = [sp, ...state.loadedSpecies.filter(s => s.id !== sp.id)];
+    openSpeciesDetail(sp.id);
+    dice.textContent = '🎲 Surprise me';
+  } catch { dice.textContent = 'No luck, tap to try again'; }
+};
+
+// Explorer ranks with a progress bar
+const rankBox = document.createElement('div');
+rankBox.className = 'holo-card';
+rankBox.style.cssText = 'padding:12px;border-radius:12px';
+document.getElementById('section-categories').prepend(rankBox);
+const oldCount = updateHudCount;
+updateHudCount = function () {
+  oldCount();
+  const n = state.caughtSet.size;
+  const ranks = [[0,'Beginner'],[5,'Spotter'],[15,'Tracker'],[30,'Ranger'],[60,'Naturalist']];
+  const next = ranks.find(r => r[0] > n);
+  const now = ranks.filter(r => r[0] <= n).pop();
+  rankBox.innerHTML = `<b>${now[1]}</b><br><progress style="width:100%" max="${next ? next[0] : n}" value="${n}"></progress><br><small>${next ? `${next[0] - n} more to reach ${next[1]}` : 'Top rank reached!'}</small>`;
+};
+
+// Field notes saved for each animal
+const note = document.createElement('textarea');
+note.placeholder = 'My sighting: where, when, what it was doing...';
+note.rows = 3;
+note.style.cssText = 'width:100%;padding:10px;border-radius:12px;background:#2b2721;color:#f6f1e7;border:1px solid #514a3f;user-select:text';
+document.getElementById('btn-toggle-log-species').before(note);
+const openWithoutNote = openSpeciesDetail;
+openSpeciesDetail = function (id) {
+  openWithoutNote(id);
+  const key = 'biodex_note_' + id;
+  note.value = localStorage.getItem(key) || '';
+  note.oninput = () => localStorage.setItem(key, note.value);
+};
+
+// Region filter: list species sighted inside each region's rough map box
+// [south, west, north, east]
+const BOXES = {
+  '6863': [15,-170,72,-52], '6986': [36,-25,71,45], '97395': [5,60,37,97],
+  '97394': [-35,-18,15,52], '97389': [18,97,54,150], '97392': [-56,-118,28,-34],
+  '6744': [-48,110,0,180]
+};
+fetchSpeciesForCategory = async function (taxonId, page = 1) {
+  const grid = document.getElementById('species-cards-grid');
+  const more = document.getElementById('load-more-container');
+  const region = state.selectedRegion;
+  if (page === 1) { state.currentPage = 1; grid.textContent = 'Loading...'; more.classList.add('hidden'); }
+  let url = `https://api.inaturalist.org/v1/observations/species_counts?taxon_id=${taxonId}&quality_grade=research&per_page=20&page=${page}`;
+  const b = BOXES[region];
+  if (b) url += `&swlat=${b[0]}&swlng=${b[1]}&nelat=${b[2]}&nelng=${b[3]}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    if (region !== state.selectedRegion || taxonId !== state.currentCategory?.inatId) return;
+    const list = data.results.map(({ taxon: t }) => ({
+      id: `inat-${t.id}`, inatId: t.id, rank: t.rank,
+      commonName: t.preferred_common_name || t.name, sciName: t.name,
+      img: t.default_photo?.medium_url || '',
+      iucn: t.conservation_status?.status_name || 'Unknown',
+      lore: t.wikipedia_summary || ''
+    }));
+    state.loadedSpecies = page === 1 ? list : [...state.loadedSpecies, ...list];
+    renderSpeciesCards(state.loadedSpecies);
+    if (!state.loadedSpecies.length) grid.textContent = 'No sightings of this group in this region.';
+    document.getElementById('species-view-subtitle').textContent = `${state.currentCategory.sciName} • Most sighted first`;
+    document.getElementById('species-count-badge').textContent = `${state.loadedSpecies.length} Loaded`;
+    more.classList.toggle('hidden', data.results.length < 20);
+  } catch {
+    grid.textContent = 'Could not load species. Check your connection.';
+  }
+};
+
+// My Dex: load saved animals 30 at a time
+openMyDexLogbook = async function () {
+  document.getElementById('section-categories').classList.add('hidden');
+  document.getElementById('section-species-list').classList.remove('hidden');
+  document.getElementById('load-more-container').classList.add('hidden');
+  document.getElementById('species-view-title').textContent = 'MY BIODEX COLLECTION';
+  document.getElementById('species-view-subtitle').textContent = 'Registered & Scanned Species';
+  document.getElementById('search-status-banner').classList.remove('hidden');
+  const status = document.getElementById('search-status-text');
+  const grid = document.getElementById('species-cards-grid');
+  const ids = [...state.caughtSet].map(id => id.replace('inat-', '')).filter(id => /^\d+$/.test(id));
+  grid.textContent = ids.length ? 'Loading...' : 'Your BioDex is empty.';
+  try {
+    const found = [];
+    for (let i = 0; i < ids.length; i += 30) {
+      const res = await fetch(`https://api.inaturalist.org/v1/taxa/${ids.slice(i, i + 30).join(',')}`);
+      if (!res.ok) throw new Error(res.status);
+      found.push(...(await res.json()).results);
+    }
+    state.loadedSpecies = found.map(t => ({
+      id: `inat-${t.id}`, inatId: t.id, rank: t.rank,
+      commonName: t.preferred_common_name || t.name, sciName: t.name,
+      img: t.default_photo?.medium_url || '',
+      iucn: t.conservation_status?.status_name || 'Unknown',
+      lore: t.wikipedia_summary || ''
+    }));
+    if (ids.length) renderSpeciesCards(state.loadedSpecies);
+    document.getElementById('species-count-badge').textContent = `${found.length} Logged`;
+    status.textContent = `Displaying ${found.length} species in your collection.`;
+  } catch {
+    grid.textContent = 'Could not load your collection. Your log is still saved; try again.';
+  }
+};
+
+// Read the speech specs aloud after a successful scan
+const oldScan = triggerGeminiScan;
+triggerGeminiScan = async function () {
+  // A silent start on the tap helps phones allow speech later
+  if (state.soundEnabled) state.speechSynth?.speak(new SpeechSynthesisUtterance(' '));
+  await oldScan();
+  const scannerOpen = document.getElementById('modal-scanner-hud').classList.contains('modal-active');
+  if (!scannerOpen && state.soundEnabled) speakSpeciesSpecs();
+};
+
+// Daily goal: log 3 new animals a day
+const oldRank = updateHudCount;
+updateHudCount = function () {
+  oldRank();
+  const today = new Date().toDateString();
+  let day = JSON.parse(localStorage.getItem('biodex_day') || 'null');
+  if (day?.date !== today) {
+    day = { date: today, before: JSON.parse(localStorage.getItem('biodex_prime_caught') || '[]') };
+    localStorage.setItem('biodex_day', JSON.stringify(day));
+  }
+  const fresh = [...state.caughtSet].filter(id => !day.before.includes(id)).length;
+  rankBox.insertAdjacentHTML('beforeend', `<div>${fresh >= 3 ? '⭐ Daily goal complete!' : `Today's goal: ${fresh}/3 new animals`}</div>`);
+};
+
+// Back up and restore the logbook
+const tools = document.createElement('div');
+tools.innerHTML = '<button id="bk">⬇️ Back up logbook</button> · <label>⬆️ Restore<input id="rs" type="file" accept=".json" hidden></label>';
+tools.style.cssText = 'text-align:center;font-size:12px';
+document.getElementById('section-categories').append(tools);
+tools.querySelector('#bk').onclick = () => {
+  const saved = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k === 'biodex_prime_caught' || k.startsWith('biodex_note_')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(saved)], { type: 'application/json' }));
+  a.download = 'biodex-backup.json';
+  a.click();
+};
+tools.querySelector('#rs').onchange = async e => {
+  try {
+    const saved = JSON.parse(await e.target.files[0].text());
+    JSON.parse(saved.biodex_prime_caught).forEach(id => state.caughtSet.add(id));
+    Object.entries(saved).filter(([k]) => k.startsWith('biodex_note_')).forEach(([k, v]) => localStorage.setItem(k, v));
+    saveStorage();
+  } catch { alert('That is not a BioDex backup file.'); }
+};
+
+// Launch touches: share your progress, hide the cheat button
+document.getElementById('btn-cheat-unlock-random').style.display = 'none';
+const share = document.createElement('button');
+share.textContent = '📣 Share my progress';
+share.style.cssText = 'display:block;margin:0 auto;font-size:12px';
+tools.before(share);
+share.onclick = async () => {
+  const text = `I've logged ${state.caughtSet.size} animals in my BioDex!`;
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); share.textContent = 'Copied!'; }
+  } catch {}
+};
+
+// Step-by-step identification from real sightings nearby
+const GROUPS = { Bird: 'Aves', Mammal: 'Mammalia', Reptile: 'Reptilia', Amphibian: 'Amphibia', Insect: 'Insecta', Spider: 'Arachnida' };
+// Shape choices, as scientific group names
+const SHAPES = {
+  Aves: { 'Duck or goose': 'Anseriformes', 'Heron or egret': 'Pelecaniformes', 'Eagle or hawk': 'Accipitriformes',
+    'Owl': 'Strigiformes', 'Pigeon or dove': 'Columbiformes', 'Parrot': 'Psittaciformes', 'Kingfisher or bee-eater': 'Coraciiformes',
+    'Small perching bird': 'Passeriformes', 'Peafowl or fowl': 'Galliformes', 'Shorebird': 'Charadriiformes' },
+  Mammalia: { 'Cat': 'Felidae', 'Dog, fox or jackal': 'Canidae', 'Deer, cattle or antelope': 'Artiodactyla',
+    'Monkey or ape': 'Primates', 'Squirrel, rat or porcupine': 'Rodentia', 'Bat': 'Chiroptera', 'Mongoose': 'Herpestidae' },
+  Reptilia: { 'Snake': 'Serpentes', 'Turtle': 'Testudines', 'Crocodile': 'Crocodylia' }
+};
+async function shapes(group) {
+  if (!SHAPES[group]) return nearby(`iconic_taxa=${group}`);
+  guide.textContent = 'What shape was it? ';
+  Object.entries(SHAPES[group]).forEach(([label, name]) => choice(label, async () => {
+    try {
+      const found = await (await fetch(`https://api.inaturalist.org/v1/taxa?q=${name}&per_page=10`)).json();
+      const t = found.results.find(x => x.name === name);
+      nearby(t ? `taxon_id=${t.id}` : `iconic_taxa=${group}`);
+    } catch { alert('Check your connection and try again.'); }
+  }));
+  choice('Not sure', () => nearby(`iconic_taxa=${group}`));
+  choice('✖ Cancel', start);
+}
+const guide = document.createElement('div');
+guide.className = 'holo-card';
+guide.style.cssText = 'padding:12px;border-radius:12px';
+document.getElementById('section-categories').prepend(guide);
+const choice = (label, fn) => {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.style.cssText = 'margin:4px;padding:8px 12px;border-radius:10px;border:1px solid #d9b86c';
+  b.onclick = fn;
+  guide.append(b);
+};
+const start = () => {
+  guide.textContent = '';
+  choice('🔍 Help me identify it', () => {
+    guide.textContent = 'What did you see? ';
+    Object.entries(GROUPS).forEach(([label, group]) => choice(label, () => shapes(group)));
+    choice('✖ Cancel', start);
+  });
+};
+async function nearby(filter, page = 1) {
+  guide.textContent = 'Checking sightings near you...';
+  const pos = await new Promise(done => navigator.geolocation
+    ? navigator.geolocation.getCurrentPosition(done, () => done(null), { timeout: 8000 })
+    : done(null));
+  const b = BOXES[state.selectedRegion];
+  const area = pos ? `&lat=${pos.coords.latitude}&lng=${pos.coords.longitude}&radius=50`
+    : b ? `&swlat=${b[0]}&swlng=${b[1]}&nelat=${b[2]}&nelng=${b[3]}` : '';
+  const m = new Date().getMonth();
+  const months = [(m + 11) % 12 + 1, m + 1, (m + 1) % 12 + 1].join(',');
+  try {
+    const res = await fetch(`https://api.inaturalist.org/v1/observations/species_counts?${filter}&page=${page}&quality_grade=research&month=${months}&per_page=24${area}`);
+    if (!res.ok) throw new Error(res.status);
+    const list = (await res.json()).results;
+    guide.textContent = list.length
+      ? `Most seen ${pos ? 'within 50 km' : 'in your region'} at this time of year. Tap the one that matches:`
+      : 'No sightings found here for that type.';
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0';
+    list.forEach(({ taxon: t }) => {
+      const card = document.createElement('button');
+      const img = document.createElement('img');
+      img.src = t.default_photo?.medium_url || '';
+      img.style.cssText = 'width:100%;height:80px;object-fit:cover;border-radius:8px';
+      const label = document.createElement('small');
+      label.textContent = t.preferred_common_name || t.name;
+      card.append(img, label);
+      card.onclick = () => {
+        const sp = {
+          id: `inat-${t.id}`, inatId: t.id, rank: t.rank,
+          commonName: label.textContent, sciName: t.name, img: img.src,
+          iucn: t.conservation_status?.status_name || 'Unknown', lore: ''
+        };
+        state.loadedSpecies = [sp, ...state.loadedSpecies.filter(x => x.id !== sp.id)];
+        openSpeciesDetail(sp.id);
+      };
+      grid.append(card);
+    });
+    guide.append(grid);
+    if (list.length === 24) choice('Show more', () => nearby(filter, page + 1));
+    choice('↺ Start over', start);
+  } catch {
+    start();
+    alert('Could not load nearby animals. Try again.');
+  }
+}
+start();
+
+// Correct card photos and group IDs, looked up by scientific name
+CORE_FAMILIES.find(f => f.id === 'primates').icon = 'fa-paw';
+CORE_FAMILIES.forEach(async f => {
+  try {
+    const r = await fetch(`https://api.inaturalist.org/v1/taxa?q=${f.sciName}&per_page=10`);
+    const t = (await r.json()).results?.find(x => x.name === f.sciName);
+    if (!t) return;
+    f.inatId = t.id;
+    if (t.default_photo) f.img = t.default_photo.medium_url;
+    renderCategoriesGrid();
+  } catch {}
+});
+</script>
+</body>
+</html>
